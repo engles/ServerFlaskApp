@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='/favicn/favicon-96x96.png') }}" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='/favicn/favicon.svg') }}" />
+    <link rel="shortcut icon" href="{{ url_for('static', filename='/favicn/favicon.ico') }}" />
+    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='/favicn/favicon.ico') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='/favicn/apple-touch-icon.png') }}" />
+    <link rel="manifest" href="{{ url_for('static', filename='/favicn/site.webmanifest') }}" />
+    <title>Login System - Aplikasi Penjualan</title>
+    <link href="{{ url_for('static', filename='bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='bootstrap-icons.css') }}">
+</head>
+<body class="bg-light d-flex align-items-center justify-content-center vh-100">
+
+<div class="card shadow border-0" style="width: 100%; max-width: 400px;">
+    <div class="card-header bg-dark text-white text-center py-3">
+        <h4 class="mb-0 fw-bold"><i class="bi bi-shield-lock me-2"></i>SISTEM LOGIN PENJUALAN</h4>
+    </div>
+    <div class="card-body p-4">
+
+        <!-- Flash Message -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show p-2 small mb-3" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close p-2" data-bs-dismiss="alert"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <form action="{{ url_for('sales_login') }}" method="POST">
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Username</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-person"></i></span>
+                    <input type="text" name="username" class="form-control" placeholder="Masukkan username" required autofocus>
+                </div>
+            </div>
+            <div class="mb-4">
+                <label class="form-label fw-semibold">Password</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-key"></i></span>
+                    <input type="password" name="password" class="form-control" placeholder="Masukkan password" required>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 fw-bold py-2"><i class="bi bi-box-arrow-in-right me-1"></i> Masuk</button>
+        </form>
+        <div class="text-center mt-3">
+            <a href="{{ url_for('index') }}" class="text-decoration-none small text-muted">
+                <i class="bi bi-arrow-left me-1"></i>Kembali ke Web Order
+            </a>
+        </div>
+    </div>
+    <div class="card-footer text-center bg-white border-0 pb-3 text-muted small">
+        Default Login:<br>
+        <strong>Admin:</strong> admin / admin123 | <strong>User:</strong> user / user123
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

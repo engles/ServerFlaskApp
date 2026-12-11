@@ -1,0 +1,260 @@
+{% extends 'penjualan/base.html' %}
+
+{% block content %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0"><i class="bi bi-boxes me-2"></i>Laporan Mutasi Stok (Masuk & Keluar)</h5>
+        {% if session.get('role') == 'admin' %}
+        <button class="btn btn-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalTambahStok">
+            <i class="bi bi-plus-circle me-1"></i> Input Stok Masuk
+        </button>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        <!-- Form Filter Data -->
+        <form method="GET" action="{{ url_for('report_stok') }}" class="row g-3 mb-4">
+            <div class="col-md-3">
+                <label class="form-label font-monospace text-muted small">DARI TANGGAL</label>
+                <input type="date" class="form-control" name="start_date" value="{{ start_date or '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label font-monospace text-muted small">SAMPAI TANGGAL</label>
+                <input type="date" class="form-control" name="end_date" value="{{ end_date or '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small">Pilih Item Barang</label>
+                <select name="item_id" class="form-select">
+                    <option value="">-- Semua Barang --</option>
+                    {% for item in items %}
+                    <option value="{{ item.id }}" {% if selected_item_id == item.id|string %}selected{% endif %}>
+                        [{{ item.kode_barang }}] {{ item.nama_barang }} (Sisa Stok: {{ item.stok }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary fw-bold"><i class="bi bi-filter me-1"></i>Filter</button>
+                <a href="{{ url_for('report_stok') }}" class="btn btn-outline-secondary" title="Reset"><i class="bi bi-arrow-counterclockwise"></i></a>
+            </div>
+        </form>
+
+        <!-- Card Ringkasan Total Mutasi -->
+        <div class="row text-center mb-4 g-3">
+            <div class="col-md-4">
+                <div class="p-3 border rounded bg-light border-success">
+                    <small class="text-muted d-block fw-bold text-success">TOTAL STOK MASUK (BARANG MASUK)</small>
+                    <strong class="fs-3 text-success"><i class="bi bi-box-arrow-in-down me-1"></i>{{ total_stok_masuk }} Unit</strong>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 border rounded bg-light border-danger">
+                    <small class="text-muted d-block fw-bold text-danger">TOTAL STOK KELUAR (TRANSAKSI)</small>
+                    <strong class="fs-3 text-danger"><i class="bi bi-box-arrow-up me-1"></i>{{ total_stok_keluar }} Unit</strong>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 border rounded bg-light border-warning">
+                    <small class="text-muted d-block fw-bold text-warning">SELISIH MUTASI PERIODE</small>
+                    <strong class="fs-3 text-warning"><i class="bi bi-box me-1"></i>{{ total_stok_masuk - total_stok_keluar }} Unit</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigasi Tab Stok Masuk / Stok Keluar -->
+        <ul class="nav nav-tabs mb-3" id="stokTab" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active fw-bold text-success" id="stok-masuk-tab" data-bs-toggle="tab" data-bs-target="#stok-masuk" type="button" role="tab">
+                    <i class="bi bi-arrow-down-circle me-1"></i> Stok Masuk (Master Barang)
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link fw-bold text-danger" id="stok-keluar-tab" data-bs-toggle="tab" data-bs-target="#stok-keluar" type="button" role="tab">
+                    <i class="bi bi-arrow-up-circle me-1"></i> Stok Keluar (Penjualan)
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="stokTabContent">
+            <!-- TAB 1: TABEL STOK MASUK -->
+            <div class="tab-pane fade show active" id="stok-masuk" role="tabpanel">
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped align-middle mb-0" style="font-size: 0.88rem;">
+                        <thead class="table-success">
+                            <tr>
+                                <th>No</th>
+                                <th>Waktu / Tanggal</th>
+                                <th>Kode Barang</th>
+                                <th>Nama Barang</th>
+                                <th class="text-center">Jumlah Masuk</th>
+                                <th>Input By</th>
+                                <th>Keterangan</th>
+                                {% if session.get('role') == 'admin' %}
+                                <th class="text-center" style="width: 120px;">Aksi</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in stock_in_list %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ log.tanggal_masuk }}</td>
+                                <td><span class="badge bg-secondary font-monospace">{{ log.kode_barang }}</span></td>
+                                <td class="fw-bold">{{ log.nama_barang }}</td>
+                                <td class="text-center"><span class="badge bg-success fs-6">+{{ log.jumlah_masuk }}</span></td>
+                                <td><span class="badge bg-light text-dark border">{{ log.user_at or '-' }}</span></td>
+                                <td class="text-muted">{{ log.keterangan or '-' }}</td>
+
+                                {% if session.get('role') == 'admin' %}
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalEditStokIn{{ log.id }}" title="Edit">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalDeleteStokIn{{ log.id }}" title="Hapus">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+
+                                    <!-- MODAL EDIT STOK MASUK -->
+                                    <div class="modal fade text-start" id="modalEditStokIn{{ log.id }}" tabindex="-1">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <form action="{{ url_for('edit_stock_in', id=log.id) }}" method="POST">
+                                                    <div class="modal-header bg-warning text-dark">
+                                                        <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Edit Stok Masuk</h5>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        <div class="mb-3">
+                                                            <label class="form-label fw-bold">Nama Barang</label>
+                                                            <input type="text" class="form-control" value="[{{ log.kode_barang }}] {{ log.nama_barang }}" disabled>
+                                                        </div>
+                                                        <div class="mb-3">
+                                                            <label class="form-label fw-bold">Jumlah Masuk (Unit)</label>
+                                                            <input type="number" name="jumlah_masuk" class="form-control" value="{{ log.jumlah_masuk }}" min="1" required>
+                                                        </div>
+                                                        <div class="mb-3">
+                                                            <label class="form-label fw-bold">Keterangan / Catatan</label>
+                                                            <input type="text" name="keterangan" class="form-control" value="{{ log.keterangan or '' }}">
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                                                        <button type="submit" class="btn btn-warning fw-bold">Simpan Perubahan</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- MODAL CONFIRM DELETE STOK MASUK -->
+                                    <div class="modal fade text-start" id="modalDeleteStokIn{{ log.id }}" tabindex="-1">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content">
+                                                <form action="{{ url_for('delete_stock_in', id=log.id) }}" method="POST">
+                                                    <div class="modal-header bg-danger text-white">
+                                                        <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>Konfirmasi Hapus</h5>
+                                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        Apakah Anda yakin ingin menghapus riwayat stok masuk sebesar <strong>+{{ log.jumlah_masuk }} unit</strong> untuk barang <strong>{{ log.nama_barang }}</strong>?
+                                                        <div class="alert alert-warning mt-3 mb-0 small">
+                                                            <i class="bi bi-info-circle me-1"></i> Stok master barang akan berkurang secara otomatis sebanyak <strong>{{ log.jumlah_masuk }} unit</strong>.
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                                                        <button type="submit" class="btn btn-danger fw-bold">Ya, Hapus</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="8" class="text-center text-muted py-4">Belum ada riwayat stok masuk.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB 2: TABEL STOK KELUAR -->
+            <div class="tab-pane fade" id="stok-keluar" role="tabpanel">
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped align-middle mb-0" style="font-size: 0.88rem;">
+                        <thead class="table-danger">
+                            <tr>
+                                <th>No</th>
+                                <th>No. TRX</th>
+                                <th>Tgl & Hari</th>
+                                <th>Nama Toko</th>
+                                <th>Nama Barang</th>
+                                <th class="text-center">Jumlah Keluar</th>
+                                <th>Kasir / Input By</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sale in stock_out_list %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td><span class="badge bg-dark font-monospace">{{ sale.no_trx or '-' }}</span></td>
+                                <td><small class="text-muted me-1">{{ sale.hari }}</small>{{ sale.tanggal }}</td>
+                                <td class="fw-bold">{{ sale.nama_toko }}</td>
+                                <td>{{ sale.nama_barang or 'Umum' }}</td>
+                                <td class="text-center"><span class="badge bg-danger fs-6">-{{ sale.qty }}</span></td>
+                                <td><span class="badge bg-light text-dark border">{{ sale.user_at or '-' }}</span></td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">Belum ada transaksi stok keluar.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH STOK MASUK -->
+<div class="modal fade" id="modalTambahStok" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="{{ url_for('add_stock_in') }}" method="POST">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title"><i class="bi bi-box-arrow-in-down me-2"></i>Input Stok Masuk</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Pilih Barang</label>
+                        <select name="item_id" class="form-select" required>
+                            {% for item in items %}
+                            <option value="{{ item.id }}">[{{ item.kode_barang }}] {{ item.nama_barang }} (Sisa Stok: {{ item.stok }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Jumlah Stok Masuk (Unit)</label>
+                        <input type="number" name="jumlah_masuk" class="form-control" min="1" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Keterangan / Catatan</label>
+                        <input type="text" name="keterangan" class="form-control" placeholder="Contoh: Pasokan dari Supplier X">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success fw-bold">Simpan Stok Masuk</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

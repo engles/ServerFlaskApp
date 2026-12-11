@@ -1,0 +1,317 @@
+{% extends 'penjualan/base.html' %}
+
+{% block content %}
+
+<!-- WARNING BANNER STOK MENIPIS -->
+{% if low_stock_items %}
+<div class="alert alert-warning alert-dismissible fade show shadow-sm mb-4 border-warning" role="alert">
+    <div class="d-flex align-items-start align-items-md-center">
+        <i class="bi bi-exclamation-triangle-fill fs-3 me-3 text-warning"></i>
+        <div>
+            <h6 class="alert-heading fw-bold mb-1">Peringatan: Stok Barang Menipis!</h6>
+            <div class="mt-1 d-flex flex-wrap gap-1">
+                {% for low_item in low_stock_items %}
+                <span class="badge bg-danger p-2">
+                    {{ low_item.nama_barang }} (Sisa: {{ low_item.stok }} | Min: {{ low_item.min_stok }})
+                </span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+</div>
+{% endif %}
+
+<!-- FORM INPUT MULTI-ITEM (MOBILE FRIENDLY) -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+        <h6 class="card-title mb-0"><i class="bi bi-cart-plus me-2"></i>Input Penjualan</h6>
+        <span class="badge bg-warning text-dark font-monospace">{{ no_trxDisplay }}</span>
+    </div>
+    <div class="card-body">
+        <form action="{{ url_for('add_sale') }}" method="POST">
+            <!-- Header Transaksi (Tanggal & Toko) -->
+            <div class="row g-3 mb-4 pb-3 border-bottom">
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold">Tanggal Transaksi</label>
+                    <input type="date" class="form-control" name="tanggal" value="{{ today_date }}" required>
+                </div>
+                <div class="col-12 col-md-8">
+                    <label class="form-label fw-semibold">Nama Toko / Pelanggan</label>
+                    <input type="text" class="form-control" name="nama_toko" placeholder="Masukkan nama toko..." required>
+                </div>
+            </div>
+
+            <!-- Header Daftar Item Barang -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="fw-bold text-primary fs-6"><i class="bi bi-box-seam me-1"></i>Daftar Item Barang</span>
+                <button type="button" class="btn btn-sm btn-success fw-bold px-3 py-2" id="btnAddItem">
+                    <i class="bi bi-plus-lg me-1"></i> Tambah Item
+                </button>
+            </div>
+
+            <!-- CONTAINER BARIS ITEM (RESPONSIVE CARD GRID) -->
+            <div id="itemRows" class="d-flex flex-column gap-3 mb-4">
+
+                <!-- Card Item Pertama (Default) -->
+                <div class="item-row card bg-light border shadow-sm">
+                    <div class="card-body p-3">
+                        <div class="row g-2 align-items-end">
+
+                            <!-- Pilih Barang -->
+                            <div class="col-12 col-md-5">
+                                <label class="form-label small fw-bold text-muted mb-1">Pilih Item Barang</label>
+                                <select name="item_id[]" class="form-select item-select">
+                                    <option value="" data-harga="{{ setting.harga_jual_standard }}">-- Standard Pengaturan --</option>
+                                    {% for item in items %}
+                                    <option value="{{ item.id }}" data-harga="{{ item.harga_jual_standard }}">
+                                        [{{ item.kode_barang }}] {{ item.nama_barang }} (Stok: {{ item.stok }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <!-- Harga Lapangan -->
+                            <div class="col-7 col-md-3">
+                                <label class="form-label small fw-bold text-muted mb-1">Harga Lapangan (Rp)</label>
+                                <input type="number" inputmode="numeric" class="form-control harga-input" name="harga_jual_lapangan[]" placeholder="230000" required>
+                            </div>
+
+                            <!-- Qty -->
+                            <div class="col-5 col-md-1">
+                                <label class="form-label small fw-bold text-muted mb-1">Qty</label>
+                                <input type="number" inputmode="numeric" class="form-control qty-input text-center px-1" name="qty[]" min="1" value="1" required>
+                            </div>
+
+                            <!-- Subtotal -->
+                            <div class="col-9 col-md-2">
+                                <label class="form-label small fw-bold text-muted mb-1">Subtotal</label>
+                                <input type="text" class="form-control bg-white subtotal-display fw-bold text-dark" value="Rp 0" readonly>
+                            </div>
+
+                            <!-- Tombol Hapus -->
+                            <div class="col-3 col-md-1 text-end">
+                                <button type="button" class="btn btn-outline-danger w-100 btn-remove-row" title="Hapus Baris" disabled>
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- BOX GRAND TOTAL & TOMBOL SIMPAN -->
+            <div class="bg-dark text-white p-3 rounded d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
+                <div class="text-center text-md-start">
+                    <small class="text-uppercase text-light d-block" style="font-size: 0.75rem;">Estimasi Total Transaksi</small>
+                    <span class="fs-4 fw-bold text-warning" id="grandTotalDisplay">Rp 0</span>
+                </div>
+                <button type="submit" class="btn btn-primary fw-bold px-4 py-2 w-100 w-md-auto">
+                    <i class="bi bi-save me-1"></i> Simpan Semua Transaksi
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- TABEL 10 TRANSAKSI TERAKHIR -->
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <h6 class="card-title mb-0"><i class="bi bi-clock-history me-2"></i>10 Transaksi Terakhir</h6>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 text-nowrap" style="font-size: 0.88rem;">
+                <thead class="table-light">
+                    <tr>
+                        <th>No. Trx</th>
+                        <th>Tgl / Toko</th>
+                        <th>Barang</th>
+                        <th>Harga Std</th>
+                        {% if setting.show_harga_lap %}<th>Harga Lap</th>{% endif %}
+                        <th>Qty</th>
+                        <th>Total Std</th>
+                        {% if setting.show_total_lap %}<th>Total Lap</th>{% endif %}
+                        {% if setting.show_selisih %}<th>Selisih</th>{% endif %}
+                        <th>Fee Base</th>
+                        {% if setting.show_fee_net %}<th>Fee Net</th>{% endif %}
+                        <th>Input By</th>
+                        <th class="text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sale in sales %}
+                    <tr>
+                        <td><span class="badge bg-dark font-monospace">{{ sale.no_trx or '-' }}</span></td>
+                        <td>
+                            <small class="text-muted d-block">{{ sale.hari }}, {{ sale.tanggal }}</small>
+                            <strong>{{ sale.nama_toko }}</strong>
+                        </td>
+                        <td><span class="badge bg-secondary">{{ sale.nama_barang or 'Umum' }}</span></td>
+                        <td>Rp {{ "{:,.0f}".format(sale.harga_jual_standard) }}</td>
+                        {% if setting.show_harga_lap %}<td>Rp {{ "{:,.0f}".format(sale.harga_jual_lapangan) }}</td>{% endif %}
+                        <td><span class="badge bg-info text-dark">{{ sale.qty }}</span></td>
+                        <td class="fw-semibold">Rp {{ "{:,.0f}".format(sale.harga_jual_total) }}</td>
+                        {% if setting.show_total_lap %}<td>Rp {{ "{:,.0f}".format(sale.harga_lapangan) }}</td>{% endif %}
+                        {% if setting.show_selisih %}
+                        <td class="{{ 'text-success fw-bold' if sale.selisih >= 0 else 'text-danger fw-bold' }}">
+                            Rp {{ "{:,.0f}".format(sale.selisih) }}
+                        </td>
+                        {% endif %}
+                        <td>Rp {{ "{:,.0f}".format(sale.fee_base) }}</td>
+                        {% if setting.show_fee_net %}
+                        <td class="fw-bold text-success">Rp {{ "{:,.0f}".format(sale.fee_net) }}</td>
+                        {% endif %}
+                        <td><span class="badge bg-light text-dark border">{{ sale.user_at or '-' }}</span></td>
+                        <td class="text-center">
+                            {% if sale.no_trx %}
+                            <a href="{{ url_for('cetak_struk', no_trx=sale.no_trx) }}" target="_blank" class="btn btn-sm btn-outline-dark p-1 px-2 me-1" title="Cetak Struk Nota">
+                                <i class="bi bi-printer-fill"></i>
+                            </a>
+                            {% endif %}
+
+                            {% if session.get('role') == 'admin' %}
+                            <button class="btn btn-warning btn-sm p-1 px-2 me-1" data-bs-toggle="modal" data-bs-target="#editSaleModal{{ sale.id }}" title="Edit">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                            <form action="{{ url_for('delete_sale', id=sale.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus item transaksi ini?')">
+                                <button type="submit" class="btn btn-outline-danger btn-sm p-1 px-2" title="Hapus"><i class="bi bi-trash"></i></button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+
+                    {% if session.get('role') == 'admin' %}
+                    <!-- MODAL EDIT TRANSAKSI -->
+                    <div class="modal fade" id="editSaleModal{{ sale.id }}" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header bg-dark text-white">
+                                    <h5 class="modal-title fs-6"><i class="bi bi-pencil-square me-2"></i>Edit Transaksi #{{ sale.id }}</h5>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                </div>
+                                <form action="{{ url_for('edit_sale', id=sale.id) }}" method="POST">
+                                    <div class="modal-body">
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">Tanggal</label>
+                                            <input type="date" class="form-control" name="tanggal" value="{{ sale.tanggal }}" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">Nama Toko</label>
+                                            <input type="text" class="form-control" name="nama_toko" value="{{ sale.nama_toko }}" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">Item Barang</label>
+                                            <select name="item_id" class="form-select">
+                                                <option value="">-- Standard Pengaturan --</option>
+                                                {% for item in items %}
+                                                <option value="{{ item.id }}" {% if item.id == sale.item_id %}selected{% endif %}>
+                                                    [{{ item.kode_barang }}] {{ item.nama_barang }}
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">Harga Lapangan Satuan (Rp)</label>
+                                            <input type="number" class="form-control" name="harga_jual_lapangan" value="{{ sale.harga_jual_lapangan }}" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold">Qty</label>
+                                            <input type="number" class="form-control" name="qty" min="1" value="{{ sale.qty }}" required>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                                        <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-save me-1"></i>Simpan Perubahan</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% else %}
+                    <tr>
+                        <td colspan="13" class="text-center text-muted py-4">Belum ada data transaksi recorded.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- JAVASCRIPT UNTUK TAMBAH/HAPUS BARIS & HITUNG SUBTOTAL OTOMATIS -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const itemRows = document.getElementById('itemRows');
+    const btnAddItem = document.getElementById('btnAddItem');
+    const grandTotalDisplay = document.getElementById('grandTotalDisplay');
+
+    function formatRupiah(angka) {
+        return 'Rp ' + angka.toLocaleString('id-ID');
+    }
+
+    function calculateTotals() {
+        let grandTotal = 0;
+        const rows = itemRows.querySelectorAll('.item-row');
+
+        rows.forEach((row) => {
+            const harga = parseFloat(row.querySelector('.harga-input').value) || 0;
+            const qty = parseInt(row.querySelector('.qty-input').value) || 0;
+            const subtotal = harga * qty;
+
+            row.querySelector('.subtotal-display').value = formatRupiah(subtotal);
+            grandTotal += subtotal;
+
+            const btnRemove = row.querySelector('.btn-remove-row');
+            btnRemove.disabled = (rows.length === 1);
+        });
+
+        grandTotalDisplay.textContent = formatRupiah(grandTotal);
+    }
+
+    btnAddItem.addEventListener('click', function() {
+        const firstRow = itemRows.querySelector('.item-row');
+        const newRow = firstRow.cloneNode(true);
+
+        newRow.querySelector('.item-select').selectedIndex = 0;
+        newRow.querySelector('.harga-input').value = '';
+        newRow.querySelector('.qty-input').value = 1;
+        newRow.querySelector('.subtotal-display').value = 'Rp 0';
+
+        itemRows.appendChild(newRow);
+        calculateTotals();
+    });
+
+    itemRows.addEventListener('change', function(e) {
+        if (e.target.classList.contains('item-select')) {
+            const selectedOption = e.target.options[e.target.selectedIndex];
+            const defaultHarga = selectedOption.getAttribute('data-harga');
+            const row = e.target.closest('.item-row');
+            const hargaInput = row.querySelector('.harga-input');
+            if (defaultHarga && !hargaInput.value) {
+                hargaInput.value = defaultHarga;
+                calculateTotals();
+            }
+        }
+    });
+
+    itemRows.addEventListener('input', function(e) {
+        if (e.target.classList.contains('harga-input') || e.target.classList.contains('qty-input')) {
+            calculateTotals();
+        }
+    });
+
+    itemRows.addEventListener('click', function(e) {
+        const btnRemove = e.target.closest('.btn-remove-row');
+        if (btnRemove && !btnRemove.disabled) {
+            btnRemove.closest('.item-row').remove();
+            calculateTotals();
+        }
+    });
+});
+</script>
+{% endblock %}

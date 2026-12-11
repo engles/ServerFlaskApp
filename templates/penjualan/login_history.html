@@ -1,0 +1,119 @@
+{% extends 'penjualan/base.html' %}
+
+{% block content %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white">
+        <ul class="nav nav-tabs card-header-tabs" id="reportTab" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active fw-bold text-success" id="simple-tab" data-bs-toggle="tab" data-bs-target="#simple" type="button"><i class="bi bi-eye-slash me-1"></i>Simple</button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link fw-bold text-primary" id="full-tab" data-bs-toggle="tab" data-bs-target="#full" type="button"><i class="bi bi-table me-1"></i>Detail</button>
+            </li>
+        </ul>
+    </div>
+
+    <div class="card-body p-0">
+        <div class="tab-content" id="reportTabContent">
+
+            <div class="tab-pane fade show active table-responsive" id="simple">
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <h6 class="card-title mb-0"><i class="bi bi-clock-history me-2"></i>Riwayat Login Pengguna</h6>
+                        <span class="badge bg-light text-dark">20 Sesi Terakhir</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0" style="font-size: 0.88rem;">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="50">ID</th>
+                                        <th>Username</th>
+                                        <th>Waktu Login (Timestamp)</th>
+                                        <th>IP Address</th>
+                                        <th>User Agent (Perangkat / Browser)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for log in history %}
+                                    <tr>
+                                        <td>{{ log.id }}</td>
+                                        <td>
+                                            <span class="badge bg-primary">
+                                                <i class="bi bi-person-fill me-1"></i>{{ log.username }}
+                                            </span>
+                                        </td>
+                                        <td class="fw-semibold text-secondary">{{ log.timestamp }}</td>
+                                        <td>
+                                            <span class="badge bg-light text-dark border">
+                                                <i class="bi bi-hdd-network me-1"></i>{{ log.ip_address or '127.0.0.1' }}
+                                            </span>
+                                        </td>
+                                        <td class="text-muted small text-break" style="max-width: 350px;">
+                                            {{ log.user_agent }}
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted py-4">Belum ada riwayat login tercatat.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade table-responsive" id="full">
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <h6 class="card-title mb-0"><i class="bi bi-clock-history me-2"></i>Riwayat Login Pengguna</h6>
+                        <span class="badge bg-light text-dark">Semua Sesi</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0" style="font-size: 0.88rem;">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th width="50">ID</th>
+                                        <th>Username</th>
+                                        <th>Waktu Login (Timestamp)</th>
+                                        <th>IP Address</th>
+                                        <th>User Agent (Perangkat / Browser)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for log in history2 %}
+                                    <tr>
+                                        <td>{{ log.id }}</td>
+                                        <td>
+                                            <span class="badge bg-primary">
+                                                <i class="bi bi-person-fill me-1"></i>{{ log.username }}
+                                            </span>
+                                        </td>
+                                        <td class="fw-semibold text-secondary">{{ log.timestamp }}</td>
+                                        <td>
+                                            <span class="badge bg-light text-dark border">
+                                                <i class="bi bi-hdd-network me-1"></i>{{ log.ip_address or '127.0.0.1' }}
+                                            </span>
+                                        </td>
+                                        <td class="text-muted small text-break" style="max-width: 350px;">
+                                            {{ log.user_agent }}
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted py-4">Belum ada riwayat login tercatat.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

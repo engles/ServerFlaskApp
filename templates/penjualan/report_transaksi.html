@@ -1,0 +1,237 @@
+{% extends 'penjualan/base.html' %}
+
+{% block content %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0"><i class="bi bi-list-check me-2"></i>Report Input Transaksi</h5>
+    </div>
+    <div class="card-body">
+        <!-- Form Filter Tanggal -->
+        <form method="GET" action="{{ url_for('report_transaksi') }}" class="row g-3 mb-4">
+            <div class="col-md-3">
+                <label class="form-label font-monospace text-muted small">DARI TANGGAL</label>
+                <input type="date" class="form-control" name="start_date" value="{{ start_date or '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label font-monospace text-muted small">SAMPAI TANGGAL</label>
+                <input type="date" class="form-control" name="end_date" value="{{ end_date or '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small">Filter Item Barang</label>
+                <select name="item_id" class="form-select">
+                    <option value="">-- Semua Barang --</option>
+                    {% for item in items %}
+                    <option value="{{ item.id }}" {% if selected_item_id == item.id|string %}selected{% endif %}>
+                        [{{ item.kode_barang }}] {{ item.nama_barang }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary fw-bold"><i class="bi bi-filter me-1"></i>Filter Data</button>
+                <a href="{{ url_for('report_transaksi') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
+            </div>
+        </form>
+
+        <!-- Ringkasan Total Data Filter -->
+        {% if summary and summary.grand_qty %}
+        <div class="row text-center mb-4 g-2">
+            <div class="col">
+                <div class="p-3 border rounded bg-light">
+                    <small class="text-muted d-block">TOTAL TERJUAL (QTY)</small>
+                    <strong class="fs-4 text-dark">{{ summary.grand_qty or 0 }} Unit</strong>
+                </div>
+            </div>
+            <div class="col">
+                <div class="p-3 border rounded bg-light">
+                    <small class="text-muted d-block">TOTAL OMSET STANDARD</small>
+                    <strong class="fs-4 text-primary">Rp {{ "{:,.0f}".format(summary.grand_omset_standard or 0) }}</strong>
+                </div>
+            </div>
+            {% if setting.rep_show_grand_fee_base %}
+            <div class="col">
+                <div class="p-3 border rounded bg-light">
+                    <small class="text-muted d-block">TOTAL FEE BASE</small>
+                    <strong class="fs-4 text-success">Rp {{ "{:,.0f}".format(summary.grand_fee_base or 0) }}</strong>
+                </div>
+            </div>
+            {% endif %}
+            {% if setting.rep_show_grand_lap %}
+            <div class="col">
+                <div class="p-3 border rounded bg-light">
+                    <small class="text-muted d-block">TOTAL OMSET LAPANGAN</small>
+                    <strong class="fs-4 text-secondary">Rp {{ "{:,.0f}".format(summary.grand_omset_lapangan or 0) }}</strong>
+                </div>
+            </div>
+            {% endif %}
+            {% if setting.rep_show_grand_fee_net %}
+            <div class="col">
+                <div class="p-3 border rounded bg-light">
+                    <small class="text-muted d-block">TOTAL FEE NET</small>
+                    <strong class="fs-4 text-success">Rp {{ "{:,.0f}".format(summary.grand_fee_net or 0) }}</strong>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Tabel Detail Transaksi -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h6 class="card-title mb-0"><i class="bi bi-file-earmark-text me-2"></i>Data Penjualan</h6>
+                <span class="badge bg-light text-dark">Total: {{ sales|length }} Transaksi</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive-md overflow-auto" style="max-height: 500px;">
+                    <table class="table table-hover table-striped align-middle mb-0" style="font-size: 0.88rem;">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>No</th>
+                                <th>No. Trans</th>
+                                <th>Hari, Tanggal</th>
+                                <th>Nama Toko</th>
+                                <th>Barang</th>
+                                <th>Harga Std.</th>
+                                {% if setting.rep_show_harga_lap %}<th>Harga Lap.</th>{% endif %}
+                                <th>Qty</th>
+                                <th>Total Std.</th>
+                                {% if setting.rep_show_total_lap %}<th>Total Lap.</th>{% endif %}
+                                {% if setting.rep_show_selisih %}<th>Selisih (-/+)</th>{% endif %}
+                                <th>Fee Base</th>
+                                {% if setting.rep_show_fee_net %}<th>Fee Net (-/+)</th>{% endif %}
+                                {% if session.get('role') == 'admin' %}
+                                <th class="text-center">Aksi</th>
+                                {% endif %}
+                                <th>User Input</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in sales %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td><span class="badge bg-dark font-monospace">{{ row.no_trx or '-' }}</span></td>
+                                <td><span class="badge bg-secondary me-1">{{ row.hari }}</span>{{ row.tanggal }}</td>
+                                <td class="fw-bold">{{ row.nama_toko }}</td>
+                                <td class="fw-bold">{{ row.nama_barang or 'Umum' }}</td>
+                                <td>Rp {{ "{:,.0f}".format(row.harga_jual_standard) }}</td>
+                                {% if setting.rep_show_harga_lap %}
+                                <td>Rp {{ "{:,.0f}".format(row.harga_jual_lapangan) }}</td>
+                                {% endif %}
+                                <td class="text-center"><span class="badge bg-info text-dark">{{ row.qty }}</span></td>
+                                <td>Rp {{ "{:,.0f}".format(row.harga_jual_total) }}</td>
+                                {% if setting.rep_show_total_lap %}
+                                <td>Rp {{ "{:,.0f}".format(row.harga_lapangan) }}</td>
+                                {% endif %}
+                                {% if setting.rep_show_selisih %}
+                                <td class="{{ 'text-success fw-bold' if row.selisih >= 0 else 'text-danger fw-bold' }}">
+                                    Rp {{ "{:,.0f}".format(row.selisih) }}
+                                </td>
+                                {% endif %}
+                                <td>Rp {{ "{:,.0f}".format(row.fee_base) }}</td>
+                                {% if setting.rep_show_fee_net %}
+                                <td class="fw-bold text-success">Rp {{ "{:,.0f}".format(row.fee_net) }}</td>
+                                {% endif %}
+                                {% if session.get('role') == 'admin' %}
+                                <td class="text-center">
+                                    <button class="btn btn-warning btn-sm p-1 px-2" data-bs-toggle="modal" data-bs-target="#editModalRep{{ row.id }}"><i class="bi bi-pencil-square"></i></button>
+                                    <form action="{{ url_for('delete_sale', id=row.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus transaksi ini?')">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm p-1 px-2"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                                {% endif %}
+                                <td>
+                                    <span class="badge bg-light text-dark border"><i class="bi bi-person-fill me-1"></i>{{ row.user_at or '-' }}</span>
+                                    {% if row.no_trx %}
+                                    <a href="{{ url_for('cetak_struk', no_trx=row.no_trx) }}" target="_blank" class="btn btn-sm btn-outline-dark" title="Cetak Struk Thermal">
+                                        <i class="bi bi-printer-fill me-1"></i> Struk
+                                    </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+
+                            <!-- MODAL EDIT TRANSAKSI (ADMIN ONLY) -->
+                            {% if session.get('role') == 'admin' %}
+                            <div class="modal fade" id="editModalRep{{ row.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header bg-dark text-white">
+                                            <h5 class="modal-title fs-6"><i class="bi bi-pencil-square me-2"></i>Edit Transaksi #{{ row.id }}</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <form action="{{ url_for('edit_sale', id=row.id) }}" method="POST">
+                                            <div class="modal-body">
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Tanggal</label>
+                                                    <input type="date" class="form-control" name="tanggal" value="{{ row.tanggal }}" required>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Nama Toko</label>
+                                                    <input type="text" class="form-control" name="nama_toko" value="{{ row.nama_toko }}" required>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Item Barang</label>
+                                                    <select name="item_id" class="form-select">
+                                                        <option value="">-- Standard Pengaturan --</option>
+                                                        {% for item in items %}
+                                                        <option value="{{ item.id }}" {% if item.id == row.item_id %}selected{% endif %}>
+                                                            [{{ item.kode_barang }}] {{ item.nama_barang }}
+                                                        </option>
+                                                        {% endfor %}
+                                                    </select>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Harga Lapangan Satuan (Rp)</label>
+                                                    <input type="number" class="form-control" name="harga_jual_lapangan" value="{{ row.harga_jual_lapangan }}" required>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Qty</label>
+                                                    <input type="number" class="form-control" name="qty" min="1" value="{{ row.qty }}" required>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                                                <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-save me-1"></i>Simpan Perubahan</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% else %}
+                            <tr>
+                                <td colspan="15" class="text-center text-muted py-4">Data transaksi tidak ditemukan.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <!-- GRAND TOTAL -->
+                        {% if sales and summary %}
+                        <tfoot class="table-dark">
+                            <tr>
+                                <td colspan="6" class="text-end fw-bold">GRAND TOTAL:</td>
+                                {% if setting.rep_show_harga_lap %}<td></td>{% endif %}
+                                <td class="fw-bold text-warning">{{ summary.grand_qty or 0 }}</td>
+                                <td class="fw-bold">Rp {{ "{:,.0f}".format(summary.grand_omset_standard or 0) }}</td>
+                                {% if setting.rep_show_total_lap %}
+                                <td class="fw-bold">Rp {{ "{:,.0f}".format(summary.grand_omset_lapangan or 0) }}</td>
+                                {% endif %}
+                                {% if setting.rep_show_selisih %}
+                                <td></td>
+                                {% endif %}
+                                <td class="fw-bold">Rp {{ "{:,.0f}".format(summary.grand_fee_base or 0) }}</td>
+                                {% if setting.rep_show_fee_net %}
+                                <td class="fw-bold text-warning">Rp {{ "{:,.0f}".format(summary.grand_fee_net or 0) }}</td>
+                                {% endif %}
+                                {% if session.get('role') == 'admin' %}
+                                <td></td>
+                                {% endif %}
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

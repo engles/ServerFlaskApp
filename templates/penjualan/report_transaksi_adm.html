@@ -1,0 +1,148 @@
+{% extends 'penjualan/base.html' %}
+
+{% block content %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0"><i class="bi bi-file-earmark-text me-2"></i>Laporan Transaksi Terperinci</h5>
+    </div>
+    <div class="card-body">
+        <!-- Form Filter Tanggal -->
+        <form method="GET" action="{{ url_for('report_transaksi_adm') }}" class="row g-3 mb-4">
+            <div class="col-md-3">
+                <label class="form-label font-monospace text-muted small">DARI TANGGAL</label>
+                <input type="date" class="form-control" name="start_date" value="{{ start_date or '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label font-monospace text-muted small">SAMPAI TANGGAL</label>
+                <input type="date" class="form-control" name="end_date" value="{{ end_date or '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold small">Filter Item Barang</label>
+                <select name="item_id" class="form-select">
+                    <option value="">-- Semua Barang --</option>
+                    {% for item in items %}
+                    <option value="{{ item.id }}" {% if selected_item_id == item.id|string %}selected{% endif %}>
+                        [{{ item.kode_barang }}] {{ item.nama_barang }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-3">
+                <button type="submit" class="btn btn-primary fw-bold"><i class="bi bi-filter me-1"></i>Filter Data</button>
+                <a href="{{ url_for('report_transaksi_adm') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
+            </div>
+        </form>
+
+        <!-- Ringkasan Total Data Filter -->
+        {% if summary and summary.grand_qty %}
+        <div class="row text-center mb-4 g-2">
+            <div class="col">
+                <div class="p-3 border rounded bg-light">
+                    <small class="text-muted d-block">TOTAL TERJUAL (QTY)</small>
+                    <strong class="fs-4 text-dark">{{ summary.grand_qty or 0 }} Unit</strong>
+                </div>
+            </div>
+            <div class="col">
+                <div class="p-3 border rounded bg-light">
+                    <small class="text-muted d-block">TOTAL OMSET STANDARD</small>
+                    <strong class="fs-4 text-primary">Rp {{ "{:,.0f}".format(summary.grand_omset_standard or 0) }}</strong>
+                </div>
+            </div>
+            <div class="col">
+                <div class="p-3 border rounded bg-light">
+                    <small class="text-muted d-block">TOTAL FEE BASE</small>
+                    <strong class="fs-4 text-success">Rp {{ "{:,.0f}".format(summary.grand_fee_base or 0) }}</strong>
+                </div>
+            </div>
+            <div class="col">
+                <div class="p-3 border rounded bg-light">
+                    <small class="text-muted d-block">TOTAL OMSET LAPANGAN</small>
+                    <strong class="fs-4 text-secondary">Rp {{ "{:,.0f}".format(summary.grand_omset_lapangan or 0) }}</strong>
+                </div>
+            </div>
+            <div class="col">
+                <div class="p-3 border rounded bg-light">
+                    <small class="text-muted d-block">TOTAL FEE NET</small>
+                    <strong class="fs-4 text-success">Rp {{ "{:,.0f}".format(summary.grand_fee_net or 0) }}</strong>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Tabel Detail Transaksi -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h6 class="card-title mb-0"><i class="bi bi-file-earmark-text me-2"></i>Data Penjualan</h6>
+                <span class="badge bg-light text-dark">Total: {{ sales|length }} Transaksi</span>
+                <a href="{{ url_for('export_excel', start_date=start_date or '', end_date=end_date or '', item_id=selected_item_id or '') }}"
+                   class="btn btn-success fw-bold">
+                    <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+                </a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive-md overflow-auto" style="max-height: 500px;">
+                    <table class="table table-hover table-striped align-middle mb-0" style="font-size: 0.88rem;">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>No</th>
+                                <th>No. Trans</th>
+                                <th>Hari, Tanggal</th>
+                                <th>Nama Toko</th>
+                                <th>Barang</th>
+                                <th>Harga Std.</th>
+                                <th>Harga Lap.</th>
+                                <th>Qty</th>
+                                <th>Total Std.</th>
+                                <th>Total Lap.</th>
+                                <th>Selisih (-/+)</th>
+                                <th>Fee Base</th>
+                                <th>Fee Net (-/+)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in sales %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td><span class="badge bg-dark font-monospace">{{ row.no_trx or '-' }}</span></td>
+                                <td><span class="badge bg-secondary me-1">{{ row.hari }}</span>{{ row.tanggal }}</td>
+                                <td class="fw-bold">{{ row.nama_toko }}</td>
+                                <td class="fw-bold">{{ row.nama_barang or 'Umum' }}</td>
+                                <td>Rp {{ "{:,.0f}".format(row.harga_jual_standard) }}</td>
+                                <td>Rp {{ "{:,.0f}".format(row.harga_jual_lapangan) }}</td>
+                                <td class="text-center"><span class="badge bg-info text-dark">{{ row.qty }}</span></td>
+                                <td>Rp {{ "{:,.0f}".format(row.harga_jual_total) }}</td>
+                                <td>Rp {{ "{:,.0f}".format(row.harga_lapangan) }}</td>
+                                <td class="{{ 'text-success fw-bold' if row.selisih >= 0 else 'text-danger fw-bold' }}">
+                                    Rp {{ "{:,.0f}".format(row.selisih) }}
+                                </td>
+                                <td>Rp {{ "{:,.0f}".format(row.fee_base) }}</td>
+                                <td class="fw-bold text-success">Rp {{ "{:,.0f}".format(row.fee_net) }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="13" class="text-center text-muted py-4">Data transaksi tidak ditemukan.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <!-- GRAND TOTAL -->
+                        {% if sales and summary %}
+                        <tfoot class="table-dark">
+                            <tr>
+                                <td colspan="6" class="text-end fw-bold">GRAND TOTAL:</td>
+                                <td></td>
+                                <td class="fw-bold text-warning">{{ summary.grand_qty or 0 }}</td>
+                                <td class="fw-bold">Rp {{ "{:,.0f}".format(summary.grand_omset_standard or 0) }}</td>
+                                <td class="fw-bold">Rp {{ "{:,.0f}".format(summary.grand_omset_lapangan or 0) }}</td>
+                                <td class="fw-bold text-danger">Rp {{ "{:,.0f}".format((summary.grand_omset_lapangan or 0) - (summary.grand_omset_standard or 0)) }}</td>
+                                <td class="fw-bold">Rp {{ "{:,.0f}".format(summary.grand_fee_base or 0) }}</td>
+                                <td class="fw-bold text-warning">Rp {{ "{:,.0f}".format(summary.grand_fee_net or 0) }}</td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

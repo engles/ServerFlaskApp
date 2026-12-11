@@ -1,0 +1,100 @@
+{% extends 'penjualan/base.html' %}
+
+{% block content %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white">
+        <ul class="nav nav-tabs card-header-tabs" id="reportTab" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active fw-bold text-success" id="simple-tab" data-bs-toggle="tab" data-bs-target="#simple" type="button"><i class="bi bi-eye-slash me-1"></i>Report Mingguan (Simple)</button>
+            </li>
+            {% if setting.show_weekly_detail %}
+            {% if session.get('role') == 'admin' %}
+            <li class="nav-item">
+                <button class="nav-link fw-bold text-primary" id="full-tab" data-bs-toggle="tab" data-bs-target="#full" type="button"><i class="bi bi-table me-1"></i>Report Mingguan (Full Detail)</button>
+            </li>
+            {% endif %}
+            {% endif %}
+        </ul>
+    </div>
+    <div class="card-body p-0">
+        <div class="tab-content" id="reportTabContent">
+
+            <!-- TAB 1: REPORT SIMPLE -->
+            <div class="tab-pane fade show active table-responsive" id="simple">
+                <div class="p-3 bg-light border-bottom">
+                    <small class="text-muted"><i class="bi bi-info-circle me-1"></i>Tampilan ringkas</small>
+                </div>
+                <table class="table table-hover table-striped align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr class="text-center">
+                            <th>Minggu ke-</th>
+                            <th>Periode Tanggal</th>
+                            <th>Total Transaksi</th>
+                            <th>Total Qty</th>
+                            <th>Total Omset Standard</th>
+                            <th>Total Fee Base</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in reports %}
+                        <tr class="text-center">
+                            <td class="fw-bold"><span class="badge bg-success">Minggu {{ r.minggu_ke }}</span></td>
+                            <td>{{ r.tanggal_mulai }} s/d {{ r.tanggal_selesai }}</td>
+                            <td>{{ r.total_transaksi }} Toko</td>
+                            <td><span class="badge bg-info text-dark fs-6">{{ r.total_qty }}</span></td>
+                            <td class="text-end fw-bold">Rp {{ "{:,.0f}".format(r.total_omset_standard) }}</td>
+                            <td class="text-end fw-bold text-primary">Rp {{ "{:,.0f}".format(r.total_fee_base) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">Belum ada laporan mingguan.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- TAB 2: REPORT FULL DETAIL -->
+            {% if setting.show_weekly_detail %}
+            <div class="tab-pane fade table-responsive" id="full">
+                <table class="table table-hover table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="text-center">
+                            <th>Minggu ke-</th>
+                            <th>Periode Tanggal</th>
+                            <th>Total Qty</th>
+                            <th>Total Omset Lapangan</th>
+                            <th>Total Omset Standard</th>
+                            <th>Selisih (-/+)</th>
+                            <th>Total Fee Base</th>
+                            <th>Total Fee Bersih (-/+)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in reports %}
+                        <tr class="text-center">
+                            <td class="fw-bold"><span class="badge bg-primary">Minggu {{ r.minggu_ke }}</span></td>
+                            <td>{{ r.tanggal_mulai }} s/d {{ r.tanggal_selesai }}</td>
+                            <td><span class="badge bg-info text-dark fs-6">{{ r.total_qty }}</span></td>
+                            <td class="text-end">Rp {{ "{:,.0f}".format(r.total_omset_lapangan) }}</td>
+                            <td class="text-end">Rp {{ "{:,.0f}".format(r.total_omset_standard) }}</td>
+                            <td class="text-end {{ 'text-success fw-bold' if r.total_selisih >= 0 else 'text-danger fw-bold' }}">
+                                Rp {{ "{:,.0f}".format(r.total_selisih) }}
+                            </td>
+                            <td class="text-end">Rp {{ "{:,.0f}".format(r.total_fee_base) }}</td>
+                            <td class="text-end fw-bold text-success fs-6">Rp {{ "{:,.0f}".format(r.total_fee_net) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">Belum ada laporan mingguan.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+</div>
+{% endblock %}

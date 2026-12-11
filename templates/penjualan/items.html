@@ -1,0 +1,148 @@
+{% extends 'penjualan/base.html' %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- FORM TAMBAH ITEM BARU -->
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h6 class="card-title mb-0"><i class="bi bi-box-seam me-2"></i>Tambah Master Barang</h6>
+                <form action="{{ url_for('sync_all_items_route') }}" method="POST" class="m-0" onsubmit="return confirm('Sinkronkan seluruh Master Barang ke katalog Web Order?')">
+                    <button type="submit" class="btn btn-sm btn-info fw-bold text-dark">
+                        <i class="bi bi-arrow-repeat me-1"></i> Sinkron Order
+                    </button>
+                </form>
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('manage_items') }}" method="POST">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Kode Barang</label>
+                        <input type="text" name="kode_barang" class="form-control" placeholder="Contoh: BRG01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nama Barang</label>
+                        <input type="text" name="nama_barang" class="form-control" placeholder="Nama barang" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Harga Jual Standard (Rp)</label>
+                        <input type="number" name="harga_jual_standard" class="form-control" placeholder="228000" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Base Fee (Rp)</label>
+                        <input type="number" name="fee_per_unit" class="form-control" placeholder="25000" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">Jumlah Stok</label>
+                            <input type="number" name="stok" class="form-control" value="0" min="0" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label fw-semibold">Min. Stok Limit</label>
+                            <input type="number" name="min_stok" class="form-control" value="5" min="0" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100 fw-bold"><i class="bi bi-plus-circle me-1"></i>Simpan Barang</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABEL MASTER BARANG -->
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white">
+                <h6 class="card-title mb-0"><i class="bi bi-boxes me-2"></i>Daftar Master Item Barang</h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Kode</th>
+                                <th>Nama Barang</th>
+                                <th>Harga Std</th>
+                                <th>Base Fee</th>
+                                <th>Stok Fisik</th>
+                                <th class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in items %}
+                            <tr>
+                                <td><span class="badge bg-secondary">{{ item.kode_barang }}</span></td>
+                                <td class="fw-bold">{{ item.nama_barang }}</td>
+                                <td>Rp {{ "{:,.0f}".format(item.harga_jual_standard) }}</td>
+                                <td>Rp {{ "{:,.0f}".format(item.fee_per_unit) }}</td>
+                                <td>
+                                    {% if item.stok <= item.min_stok %}
+                                        <span class="badge bg-danger p-2" title="Stok Hampir Habis! (Limit Min: {{ item.min_stok }})">
+                                            <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ item.stok }} Unit
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-success p-2">{{ item.stok }} Unit</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    <button class="btn btn-warning btn-sm fw-bold me-1" data-bs-toggle="modal" data-bs-target="#editModal{{ item.id }}">
+                                        <i class="bi bi-pencil-square"></i> Edit
+                                    </button>
+                                    <form action="{{ url_for('delete_item', id=item.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus item ini?')">
+                                        <button type="submit" class="btn btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+
+                            <!-- MODAL EDIT ITEM -->
+                            <div class="modal fade" id="editModal{{ item.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header bg-dark text-white">
+                                            <h5 class="modal-title fs-6"><i class="bi bi-pencil-square me-2"></i>Edit Item: {{ item.nama_barang }}</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <form action="{{ url_for('edit_item', id=item.id) }}" method="POST">
+                                            <div class="modal-body">
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Kode Barang</label>
+                                                    <input type="text" name="kode_barang" class="form-control" value="{{ item.kode_barang }}" required>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Nama Barang</label>
+                                                    <input type="text" name="nama_barang" class="form-control" value="{{ item.nama_barang }}" required>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Harga Jual Standard (Rp)</label>
+                                                    <input type="number" name="harga_jual_standard" class="form-control" value="{{ item.harga_jual_standard }}" required>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Base Fee (Rp)</label>
+                                                    <input type="number" name="fee_per_unit" class="form-control" value="{{ item.fee_per_unit }}" required>
+                                                </div>
+                                                <div class="row g-2 mb-3">
+                                                    <div class="col-6">
+                                                        <label class="form-label fw-semibold">Jumlah Stok</label>
+                                                        <input type="number" name="stok" class="form-control" value="{{ item.stok }}" min="0" required>
+                                                    </div>
+                                                    <div class="col-6">
+                                                        <label class="form-label fw-semibold">Min. Stok Limit</label>
+                                                        <input type="number" name="min_stok" class="form-control" value="{{ item.min_stok }}" min="0" required>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                                                <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-save me-1"></i>Simpan Perubahan</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

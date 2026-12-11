@@ -1,0 +1,112 @@
+{% extends 'penjualan/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white">
+                <h5 class="card-title mb-0"><i class="bi bi-sliders me-2"></i>Pengaturan Sistem Penjualan</h5>
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('settings') }}" method="POST">
+                    <h6 class="fw-bold text-primary border-bottom pb-2 mb-3">Harga & Fee Default (Item Umum)</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Harga Jual Standard (Rp)</label>
+                            <input type="number" name="harga_jual_standard" class="form-control" value="{{ setting.harga_jual_standard }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Fee Per Unit (Rp)</label>
+                            <input type="number" name="fee_per_unit" class="form-control" value="{{ setting.fee_per_unit }}" required>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold text-primary border-bottom pb-2 mb-3">Visibilitas Kolom Dashboard (Input Transaksi)</h6>
+                    <div class="row g-2 mb-4">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="show_harga_lap" id="show_harga_lap" {% if setting.show_harga_lap %}checked{% endif %}>
+                                <label class="form-check-label" for="show_harga_lap">Tampilkan Harga Lapangan</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="show_total_lap" id="show_total_lap" {% if setting.show_total_lap %}checked{% endif %}>
+                                <label class="form-check-label" for="show_total_lap">Tampilkan Total Lapangan</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="show_selisih" id="show_selisih" {% if setting.show_selisih %}checked{% endif %}>
+                                <label class="form-check-label" for="show_selisih">Tampilkan Selisih</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="show_fee_net" id="show_fee_net" {% if setting.show_fee_net %}checked{% endif %}>
+                                <label class="form-check-label" for="show_fee_net">Tampilkan Fee Net</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold text-primary border-bottom pb-2 mb-3">Visibilitas Kolom & Ringkasan Report Transaksi</h6>
+                    <div class="row g-2 mb-4">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="rep_show_harga_lap" id="rep_show_harga_lap" {% if setting.rep_show_harga_lap %}checked{% endif %}>
+                                <label class="form-check-label" for="rep_show_harga_lap">Tabel: Harga Lapangan</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="rep_show_total_lap" id="rep_show_total_lap" {% if setting.rep_show_total_lap %}checked{% endif %}>
+                                <label class="form-check-label" for="rep_show_total_lap">Tabel: Total Lapangan</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="rep_show_selisih" id="rep_show_selisih" {% if setting.rep_show_selisih %}checked{% endif %}>
+                                <label class="form-check-label" for="rep_show_selisih">Tabel: Selisih</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="rep_show_fee_net" id="rep_show_fee_net" {% if setting.rep_show_fee_net %}checked{% endif %}>
+                                <label class="form-check-label" for="rep_show_fee_net">Tabel: Fee Net</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="rep_show_grand_lap" id="rep_show_grand_lap" {% if setting.rep_show_grand_lap %}checked{% endif %}>
+                                <label class="form-check-label" for="rep_show_grand_lap">Ringkasan: Total Omset Lapangan</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="rep_show_grand_fee_base" id="rep_show_grand_fee_base" {% if setting.rep_show_grand_fee_base %}checked{% endif %}>
+                                <label class="form-check-label" for="rep_show_grand_fee_base">Ringkasan: Total Fee Base</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="rep_show_grand_fee_net" id="rep_show_grand_fee_net" {% if setting.rep_show_grand_fee_net %}checked{% endif %}>
+                                <label class="form-check-label" for="rep_show_grand_fee_net">Ringkasan: Total Fee Net</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="show_weekly_detail" id="show_weekly_detail" {% if setting.show_weekly_detail %}checked{% endif %}>
+                                <label class="form-check-label" for="show_weekly_detail">Tampilkan Tab Full Detail Mingguan</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary fw-bold w-100 py-2">
+                        <i class="bi bi-save me-1"></i> Simpan Pengaturan
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

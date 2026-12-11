@@ -1,0 +1,120 @@
+{% extends 'penjualan/base.html' %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- FORM TAMBAH USER -->
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white">
+                <h6 class="card-title mb-0"><i class="bi bi-person-plus me-2"></i>Tambah Pengguna Baru</h6>
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('manage_users') }}" method="POST">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Username</label>
+                        <input type="text" name="username" class="form-control" placeholder="Masukkan username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Password</label>
+                        <input type="password" name="password" class="form-control" placeholder="Masukkan password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Role / Hak Akses</label>
+                        <select name="role" class="form-select" required>
+                            <option value="user">User (Sales / Kasir)</option>
+                            <option value="admin">Admin (Akses Penuh)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100 fw-bold">
+                        <i class="bi bi-plus-circle me-1"></i> Simpan User
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- DAFTAR USER -->
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-dark text-white">
+                <h6 class="card-title mb-0"><i class="bi bi-people me-2"></i>Daftar Pengguna Sistem</h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th width="60">ID</th>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th class="text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for u in users %}
+                            <tr>
+                                <td>{{ u.id }}</td>
+                                <td class="fw-bold">
+                                    <i class="bi bi-person-circle me-1 text-secondary"></i>{{ u.username }}
+                                    {% if u.id == session.get('user_id') %}
+                                    <span class="badge bg-primary ms-1">Anda</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge bg-{{ 'danger' if u.role == 'admin' else 'info' }} text-uppercase">{{ u.role }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <button class="btn btn-warning btn-sm fw-bold me-1" data-bs-toggle="modal" data-bs-target="#editUserModal{{ u.id }}">
+                                        <i class="bi bi-pencil-square"></i> Edit
+                                    </button>
+                                    {% if u.id != session.get('user_id') %}
+                                    <form action="{{ url_for('delete_user', id=u.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus user {{ u.username }}?')">
+                                        <button type="submit" class="btn btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+
+                            <!-- MODAL EDIT USER -->
+                            <div class="modal fade" id="editUserModal{{ u.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header bg-dark text-white">
+                                            <h5 class="modal-title fs-6"><i class="bi bi-pencil-square me-2"></i>Edit User: {{ u.username }}</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <form action="{{ url_for('edit_user', id=u.id) }}" method="POST">
+                                            <div class="modal-body">
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Username</label>
+                                                    <input type="text" name="username" class="form-control" value="{{ u.username }}" required>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Password Baru <small class="text-muted">(Kosongkan jika tidak diubah)</small></label>
+                                                    <input type="password" name="password" class="form-control" placeholder="******">
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label fw-semibold">Role</label>
+                                                    <select name="role" class="form-select" required>
+                                                        <option value="user" {% if u.role == 'user' %}selected{% endif %}>User</option>
+                                                        <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Admin</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                                                <button type="submit" class="btn btn-primary btn-sm fw-bold"><i class="bi bi-save me-1"></i>Simpan</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

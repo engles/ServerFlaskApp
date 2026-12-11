@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Struk {{ header.no_trx }}</title>
+    <style>
+        @media print {
+            @page { margin: 0; size: 58mm auto; }
+            body { margin: 0; padding: 4mm; }
+            .no-print { display: none !important; }
+        }
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            width: 58mm;
+            margin: 10px auto;
+            color: #000;
+            background: #fff;
+        }
+        .center { text-align: center; }
+        .right { text-align: right; }
+        .bold { font-weight: bold; }
+        .line { border-top: 1px dashed #000; margin: 6px 0; }
+        table { width: 100%; border-collapse: collapse; }
+        td { vertical-align: top; padding: 2px 0; }
+        .btn-bar { text-align: center; margin-bottom: 12px; }
+        .btn {
+            padding: 6px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            border: 1px solid #333;
+            background: #212529;
+            color: #fff;
+            border-radius: 4px;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-sec { background: #6c757d; border-color: #6c757d; }
+    </style>
+</head>
+<body onload="window.print()">
+
+<div class="btn-bar no-print">
+    <button class="btn" onclick="window.print()">Cetak Struk</button>
+    <a href="{{ url_for('sales_index') }}" class="btn btn-sec">Kembali</a>
+</div>
+
+<div class="center">
+    <div class="bold" style="font-size: 14px;">SAWITNIAGA SALES</div>
+    <div>Nota Penjualan</div>
+</div>
+
+<div class="line"></div>
+
+<table>
+    <tr>
+        <td>No. Trx</td>
+        <td class="right bold">{{ header.no_trx }}</td>
+    </tr>
+    <tr>
+        <td>Tanggal</td>
+        <td class="right">{{ header.hari }}, {{ header.tanggal }}</td>
+    </tr>
+    <tr>
+        <td>Toko</td>
+        <td class="right bold">{{ header.nama_toko }}</td>
+    </tr>
+    <tr>
+        <td>Kasir</td>
+        <td class="right">{{ header.user_at or '-' }}</td>
+    </tr>
+</table>
+
+<div class="line"></div>
+
+<table>
+    {% for item in sales_items %}
+    <tr>
+        <td colspan="2" class="bold">{{ item.nama_barang or 'Umum' }}</td>
+    </tr>
+    <tr>
+        <td>{{ item.qty }} x Rp {{ "{:,.0f}".format(item.harga_jual_lapangan) }}</td>
+        <td class="right">Rp {{ "{:,.0f}".format(item.harga_lapangan) }}</td>
+    </tr>
+    {% endfor %}
+</table>
+
+<div class="line"></div>
+
+<table>
+    <tr class="bold" style="font-size: 13px;">
+        <td>TOTAL</td>
+        <td class="right">Rp {{ "{:,.0f}".format(grand_total) }}</td>
+    </tr>
+</table>
+
+<div class="line"></div>
+
+<div class="center" style="margin-top: 8px;">
+    <div>Terima Kasih</div>
+    <div>Barang yang sudah dibeli</div>
+    <div>tidak dapat ditukar/dikembalikan</div>
+</div>
+
+</body>
+</html>
