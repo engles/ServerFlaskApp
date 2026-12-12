@@ -23,6 +23,7 @@ app.config["SECRET_KEY"] = os.environ.get("FLASK_SECRET_KEY") or "sawitniaga-sec
 CORS(app, resources={r"/api/*": {"origins": os.environ.get("CORS_ORIGINS") or "*"}})
 
 INTERNAL_API_KEY = os.environ.get("SALES_APP_API_KEY") or "RAHASIA_INTEGRASI_SAWITNIAGA_2026"
+SALES_API_KEY = os.environ.get("SALES_APP_API_KEY") or "RAHASIA_INTEGRASI_SAWITNIAGA_2026"
 _db_initialized = False
 
 NAMA_HARI = {
@@ -450,7 +451,7 @@ def record_sale_from_completed_order(db, order_id):
             (
                 order_code, hari, tanggal, store_name, item_id, kode_barang, nama_barang,
                 harga_jual_standard, harga_jual_lapangan, qty,
-                harga_lapangan, harga_jual_total, selisih, fee_base, fee_net, "Order-Otomatis"
+                harga_lapangan, harga_jual_total, selisih, fee_base, fee_net, "sales-0"
             ),
         )
 
@@ -1051,6 +1052,267 @@ def api_sync_products():
     db.commit()
     return jsonify({"status": "success", "message": "Sinkronisasi products & master barang berhasil."}), 200
 
+# ==================== API ADD SALE (TANPA LOGIN) ====================
+
+@app.route('/api/sales/add', methods=['POST'])
+def api_add_sale():
+    """
+    Endpoint API tambah transaksi penjualan tanpa login.
+    Mendukung harga lapangan per item:
+      - `harga_jual_lapangan` (harga satuan lapangan per item) ATAU
+      - `harga_lapangan_total` (total lapangan per item -> dibagi qty)
+    """
+    # Opsional: aktifkan validasi API key hanya jika env SALES_API_KEY diisi
+    required_key = (os.environ.get("SALES_API_KEY") or "").strip()
+    if required_key:
+        provided_key = (request.headers.get("X-API-KEY") or "").strip()
+        if provided_key != required_key:
+            return jsonify({"status": "error", "message": "Unauthorized: API Key tidak valid"}), 401
+
+    data = request.get_json(silent=True) or {}
+    nama_toko = str(
+        data.get("nama_toko") or data.get("store_name") or data.get("customer_name") or ""
+    ).strip()
+    tanggal_input = str(data.get("tanggal") or "").strip()
+    user_at = str(data.get("user_at") or "Sales-0").strip() or "Sales-0"
+    raw_items = data.get("items") or []
+
+    if not nama_toko:
+        return jsonify({"status": "error", "message": "nama_toko wajib diisi"}), 400
+    if not isinstance(raw_items, list) or len(raw_items) == 0:
+        return jsonify({"status": "error", "message": "items wajib diisi berupa list dan minimal 1 item"}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+
+    utc_plus_7 = timezone(timedelta(hours=7))
+    #now_dt = datetime.now(utc_plus_7)
+    now_dt = datetime.now()
+
+    if tanggal_input:
+        try:
+            dt = datetime.fromisoformat(tanggal_input[:10])
+        except ValueError:
+            return jsonify({"status": "error", "message": "Format tanggal harus YYYY-MM-DD"}), 400
+    else:
+        dt = now_dt
+
+    tanggal = dt.strftime('%Y-%m-%d')
+    hari = NAMA_HARI[dt.strftime('%A')]
+    tgl_format = dt.strftime('%Y%m%d')
+    created_at_iso = f"{tanggal}T{now_dt.strftime('%H:%M:%S')}"
+
+    setting = conn.execute('SELECT * FROM settings ORDER BY id DESC LIMIT 1').fetchone()
+    default_std = int(setting['harga_jual_standard']) if setting else 0
+    default_fee = int(setting['fee_per_unit']) if setting else 0
+
+    parsed_items = []
+    qty_per_item_id = {}
+
+    for idx, raw in enumerate(raw_items, start=1):
+        if not isinstance(raw, dict):
+            return jsonify({"status": "error", "message": f"Item ke-{idx} tidak valid"}), 400
+
+        try:
+            q = int(raw.get("qty", 0))
+        except (ValueError, TypeError):
+            return jsonify({"status": "error", "message": f"Qty pada item ke-{idx} harus berupa angka"}), 400
+
+        if q <= 0:
+            continue
+
+        item_id_raw = raw.get("item_id")
+        kode_sku = str(raw.get("kode_barang") or raw.get("sku") or "").strip().upper()
+        nama_brg_req = str(raw.get("nama_barang") or raw.get("product_name") or "").strip()
+
+        master_item = None
+        if item_id_raw not in (None, "", 0, "0"):
+            try:
+                master_item = conn.execute('SELECT * FROM items WHERE id = ?', (int(item_id_raw),)).fetchone()
+            except (ValueError, TypeError):
+                master_item = None
+        if not master_item and kode_sku:
+            master_item = conn.execute('SELECT * FROM items WHERE kode_barang = ?', (kode_sku,)).fetchone()
+        if not master_item and nama_brg_req:
+            master_item = conn.execute('SELECT * FROM items WHERE nama_barang = ?', (nama_brg_req,)).fetchone()
+
+        if master_item:
+            i_id = master_item['id']
+            kode_barang = master_item['kode_barang']
+            nama_barang = master_item['nama_barang']
+            harga_jual_standard = int(raw.get("harga_jual_standard") or master_item['harga_jual_standard'])
+            fee_per_unit = int(raw.get("fee_per_unit") if raw.get("fee_per_unit") is not None else master_item['fee_per_unit'])
+            qty_per_item_id[i_id] = qty_per_item_id.get(i_id, 0) + q
+        else:
+            i_id = None
+            kode_barang = kode_sku
+            nama_barang = nama_brg_req or "Umum"
+            harga_jual_standard = int(raw.get("harga_jual_standard") or default_std)
+            fee_per_unit = int(raw.get("fee_per_unit") if raw.get("fee_per_unit") is not None else default_fee)
+
+        # Harga lapangan per item: bisa kirim harga_jual_lapangan (satuan) atau harga_lapangan_total (total item)
+        raw_h_lap = raw.get("harga_jual_lapangan")
+        raw_tot_lap = raw.get("harga_lapangan_total")
+
+        try:
+            if raw_h_lap is not None and str(raw_h_lap).strip() != "":
+                h_lap = int(raw_h_lap)
+            elif raw_tot_lap is not None and str(raw_tot_lap).strip() != "":
+                h_lap = round(int(raw_tot_lap) / q)
+            else:
+                h_lap = harga_jual_standard
+        except (ValueError, TypeError):
+            return jsonify({"status": "error", "message": f"Harga lapangan pada item ke-{idx} tidak valid"}), 400
+
+        if h_lap < 0:
+            return jsonify({"status": "error", "message": f"Harga lapangan pada item ke-{idx} tidak boleh negatif"}), 400
+
+        parsed_items.append({
+            "item_id": i_id,
+            "kode_barang": kode_barang,
+            "nama_barang": nama_barang,
+            "harga_jual_standard": harga_jual_standard,
+            "harga_jual_lapangan": h_lap,
+            "qty": q,
+            "fee_per_unit": fee_per_unit,
+        })
+
+    if not parsed_items:
+        return jsonify({"status": "error", "message": "Minimal 1 item harus memiliki qty > 0"}), 400
+
+    # Validasi stok master barang
+    for i_id, total_q in qty_per_item_id.items():
+        item_db = conn.execute('SELECT nama_barang, stok FROM items WHERE id = ?', (i_id,)).fetchone()
+        if item_db and int(item_db['stok']) < total_q:
+            return jsonify({
+                "status": "error",
+                "message": f'Stok "{item_db["nama_barang"]}" tidak mencukupi (Diminta: {total_q}, Tersedia: {item_db["stok"]})'
+            }), 400
+
+    # Generate No Transaksi unik
+    cursor.execute('SELECT MAX(id) FROM sales')
+    max_id_row = cursor.fetchone()
+    next_id = (max_id_row[0] or 0) + 1
+    no_trx = str(data.get("no_trx") or "").strip() or f"TRX-{tgl_format}-{next_id:04d}"
+
+    # Cegah duplikasi no_trx jika dikirim manual oleh klien
+    if conn.execute('SELECT id FROM sales WHERE no_trx = ?', (no_trx,)).fetchone():
+        no_trx = f"TRX-{tgl_format}-{next_id:04d}-{uuid.uuid4().hex[:3].upper()}"
+
+    order_total_amount = 0
+    order_total_buy_amount = 0
+    order_total_liters = 0.0
+    resolved_order_items = []
+    inserted_sales = []
+
+    for entry in parsed_items:
+        i_id = entry["item_id"]
+        kode_barang = entry["kode_barang"]
+        nama_barang = entry["nama_barang"]
+        harga_jual_standard = entry["harga_jual_standard"]
+        h_lap = entry["harga_jual_lapangan"]
+        q = entry["qty"]
+        fee_per_unit = entry["fee_per_unit"]
+
+        if i_id:
+            conn.execute('UPDATE items SET stok = stok - ? WHERE id = ?', (q, i_id))
+            if kode_barang:
+                conn.execute('UPDATE products SET stock = MAX(0, stock - ?) WHERE sku = ?', (q, kode_barang))
+
+        prod = conn.execute('SELECT * FROM products WHERE sku = ?', (kode_barang,)).fetchone() if kode_barang else None
+        if not prod and i_id:
+            m_row = conn.execute('SELECT * FROM items WHERE id = ?', (i_id,)).fetchone()
+            if m_row:
+                sync_item_to_product(conn, m_row)
+                prod = conn.execute('SELECT * FROM products WHERE sku = ?', (kode_barang,)).fetchone()
+
+        harga_lapangan = h_lap * q
+        harga_jual_total = harga_jual_standard * q
+        selisih = harga_lapangan - harga_jual_total
+        fee_base = fee_per_unit * q
+        fee_net = fee_base + selisih
+
+        cursor.execute('''
+            INSERT INTO sales (
+                no_trx, hari, tanggal, nama_toko, item_id, kode_barang, nama_barang,
+                harga_jual_standard, harga_jual_lapangan, qty,
+                harga_lapangan, harga_jual_total, selisih, fee_base, fee_net, user_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (
+            no_trx, hari, tanggal, nama_toko, i_id, kode_barang, nama_barang,
+            harga_jual_standard, h_lap, q, harga_lapangan, harga_jual_total,
+            selisih, fee_base, fee_net, user_at
+        ))
+
+        inserted_sales.append({
+            "sale_id": cursor.lastrowid,
+            "kode_barang": kode_barang,
+            "nama_barang": nama_barang,
+            "qty": q,
+            "harga_jual_standard": harga_jual_standard,
+            "harga_jual_lapangan": h_lap,
+            "harga_lapangan": harga_lapangan,
+            "harga_jual_total": harga_jual_total,
+            "selisih": selisih,
+            "fee_base": fee_base,
+            "fee_net": fee_net,
+        })
+
+        prod_id = prod['id'] if prod else 0
+        prod_display_name = f"{prod['name']} ({prod['variant']})" if prod else nama_barang
+        liters_unit = float(prod['liters']) if prod else 1.0
+        buy_price_unit = int(prod['buy_price']) if (prod and prod['buy_price'] > 0) else harga_jual_standard
+        buy_sub = buy_price_unit * q
+
+        order_total_amount += harga_lapangan
+        order_total_buy_amount += buy_sub
+        order_total_liters += liters_unit * q
+
+        resolved_order_items.append((
+            prod_id, prod_display_name, q, h_lap, buy_price_unit, liters_unit, harga_lapangan, buy_sub
+        ))
+
+    # Otomatis catat ke orders & order_items dengan status 'selesai'
+    cursor.execute('''
+        INSERT INTO orders (
+            order_code, customer_name, store_name, phone, address,
+            payment_method, notes, total_liters, total_amount, total_buy_amount,
+            status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'selesai', ?)
+    ''', (
+        no_trx,
+        nama_toko,
+        nama_toko,
+        str(data.get("phone") or "-").strip() or "-",
+        str(data.get("address") or "-").strip() or "-",
+        str(data.get("payment_method") or "Tunai").strip() or "Tunai",
+        str(data.get("notes") or f"{user_at}").strip(),
+        round(order_total_liters, 2),
+        order_total_amount,
+        order_total_buy_amount,
+        created_at_iso
+    ))
+    new_order_id = cursor.lastrowid
+
+    for prod_id, prod_name, q, u_price, u_buy, liters_u, sub, buy_sub in resolved_order_items:
+        cursor.execute('''
+            INSERT INTO order_items (
+                order_id, product_id, product_name, qty, unit_price,
+                unit_buy_price, liters_per_unit, subtotal, buy_subtotal
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (new_order_id, prod_id, prod_name, q, u_price, u_buy, liters_u, sub, buy_sub))
+
+    conn.commit()
+
+    return jsonify({
+        "status": "success",
+        "message": f"Transaksi {no_trx} berhasil disimpan dan tercatat sebagai order selesai",
+        "no_trx": no_trx,
+        "order_id": new_order_id,
+        "order_status": "selesai",
+        "total_harga_lapangan": order_total_amount,
+        "items": inserted_sales
+    }), 201
 
 # ==============================================================================
 # BAGIAN 2: APLIKASI PENJUALAN & STOK (TEMPLATE DI FOLDER 'templates/penjualan/')
@@ -1217,6 +1479,7 @@ def sales_index():
 
 
 # --- TRANSAKSI PENJUALAN MANUAL ---
+# --- TRANSAKSI PENJUALAN MANUAL (OTOMATIS BUAT ORDER STATUS 'SELESAI') ---
 @app.route('/penjualan/add_sale', methods=['POST'])
 @login_required
 def add_sale():
@@ -1476,7 +1739,7 @@ def delete_sale(id):
     conn.commit()
     flash('Transaksi dihapus dan stok barang telah dikembalikan.', 'info')
     return redirect(request.referrer or url_for('sales_index'))
-        
+
 
 # --- SETTINGS, USERS, REPORTS, STOK ---
 @app.route('/penjualan/settings', methods=['GET', 'POST'])
