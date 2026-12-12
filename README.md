@@ -1,4 +1,4 @@
-# SawitNiaga — Aplikasi Order Minyak Goreng (Python Flask + HTML)
+# SawitNiaga — Aplikasi Order Minyak Goreng dan Sales (Python Flask + HTML)
 
 Aplikasi web pemesanan minyak goreng dan penjualan berbasis **Python Flask**, **HTML (Jinja2 + Tailwind)**, dan **SQLite**, lengkap dengan REST API untuk terhubung langsung ke aplikasi **Flutter Android**.
 
