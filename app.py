@@ -1503,12 +1503,14 @@ def add_sale():
 
     utc_plus_7 = timezone(timedelta(hours=7))
     now_dt = datetime.now(utc_plus_7)
+    now_iso = datetime.now()
     dt = datetime.strptime(tanggal_input, '%Y-%m-%d') if tanggal_input else now_dt
     tanggal = dt.strftime('%Y-%m-%d')
     hari = NAMA_HARI[dt.strftime('%A')]
     tgl_format = dt.strftime('%Y%m%d')
     no_trx = f"TRX-{tgl_format}-{next_id:04d}"
-    created_at_iso = f"{tanggal}T{now_dt.strftime('%H:%M:%S')}"
+    #created_at_iso = f"{tanggal}T{now_dt.strftime('%H:%M:%S')}"
+    created_at_iso = f"{tanggal}T{now_iso.strftime('%H:%M:%S')}"
 
     setting = conn.execute('SELECT * FROM settings ORDER BY id DESC LIMIT 1').fetchone()
 
