@@ -541,7 +541,7 @@ def admin_required(f):
 @app.route("/", methods=["GET"])
 def index():
     db = get_db()
-    products = db.execute("SELECT * FROM products ORDER BY liters ASC").fetchall()
+    products = db.execute("SELECT * FROM products where stock>0 ORDER BY liters ASC").fetchall()
     return render_template("index.html", products=products, error=None)
 
 
@@ -653,7 +653,7 @@ def track_order():
 def api_products():
     db = get_db()
     if request.method == "GET":
-        rows = db.execute("SELECT * FROM products ORDER BY liters ASC, id DESC").fetchall()
+        rows = db.execute("SELECT * FROM products where stock > 0 ORDER BY liters ASC, id DESC").fetchall()
         return jsonify([dict(r) for r in rows])
 
     data = request.get_json(silent=True) or {}
