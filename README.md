@@ -32,9 +32,9 @@ Proyek ini sudah dikonfigurasi untuk berjalan langsung di **PythonAnywhere** mel
      ```
    - Tidak perlu file `.env` — database SQLite (`sawitniaga.db`), CORS, dan konfigurasi default langsung aktif otomatis.
 buka bash console jika cors belum terinstall ketikkan perintah:
-```bash
-pip install flask-cors
-   ```
+     ```bash
+      pip install flask-cors
+      ```
 2. **Buat Virtual Environment & Install Dependensi**
    Di Bash console PythonAnywhere:
    ```bash
