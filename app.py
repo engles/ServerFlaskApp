@@ -37,6 +37,30 @@ NAMA_HARI = {
 }
 
 
+
+@app.route("/app", methods=["GET"])
+def app_check():
+    user_agent = request.headers.get('User-Agent')
+    user_ip = request.headers.getlist("X-Forwarded-For")
+    ip_address = user_ip[0] if user_ip else request.remote_addr
+    return jsonify({"status": "ok",
+    "user_at": "x-api-app",
+    "ip": ip_address,
+    "user_agent": user_agent})
+
+def log_app():
+    conn=get_db()
+    user_agent = request.headers.get('User-Agent')
+    user_ip = request.headers.getlist("X-Forwarded-For")
+    ip_address = user_ip[0] if user_ip else request.remote_addr
+    user="x-api-app"
+    conn.execute('''
+    INSERT INTO login_history (username, user_agent, ip_address)
+    VALUES (?, ?, ?)
+    ''', (user, user_agent, ip_address))
+    conn.commit()
+
+
 # ==================== DATABASE CONNECTION ====================
 
 def _connect_sqlite():
